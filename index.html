@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Controle V14</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+:root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c24;
+    --border: #1e2430;
+    --border2: #252d3a;
+    --text: #dce4ef;
+    --muted: #5a6478;
+    --accent: #4f8ef7;
+    --green: #34c971;
+    --red: #f04c4c;
+    --yellow: #e8a124;
+    --orange: #e06b1a;
+    --purple: #9b6bef;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; padding: 24px 20px; font-size: 14px; }
+.container { max-width: 1240px; margin: auto; }
+
+/* HEADER */
+.header { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 28px; }
+.btn-nav { background: var(--surface2); border: 1px solid var(--border2); color: var(--text); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+.btn-nav:hover { background: var(--border2); }
+h1 { color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; letter-spacing: 2px; margin: 0; text-transform: uppercase; }
+
+/* GRID TOPO */
+.topo-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+.card { background: var(--surface); padding: 16px; border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; height: 160px; }
+.card-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; margin-bottom: 8px; }
+.valor-grande { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; margin-top: auto; }
+.label-resultado { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+.verde { color: var(--green); } .vermelho { color: var(--red); } .azul { color: var(--accent); }
+
+/* INPUTS */
+input, select { background: var(--surface2); border: 1px solid var(--border2); color: var(--text); padding: 8px 10px; border-radius: 8px; width: 100%; font-size: 13px; font-family: 'Inter', sans-serif; transition: border-color .15s; outline: none; }
+input:focus, select:focus { border-color: var(--accent); }
+.input-clean { border: none; background: transparent; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; padding: 0; text-align: right; width: auto; float: right; outline: none; }
+
+/* EXTRAS */
+.extra-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.btn-add { background: #1a4a2a; border: 1px solid #2a6b3a; color: var(--green); border-radius: 8px; font-weight: 700; cursor: pointer; width: 32px; font-size: 16px; flex-shrink: 0; transition: background .15s; }
+.btn-add:hover { background: #22603a; }
+.lista-scroll { overflow-y: auto; flex: 1; }
+.item-extra { display: flex; justify-content: space-between; align-items: center; font-size: 12px; border-bottom: 1px solid var(--border); padding: 5px 0; }
+.btn-del { background: #3a1515; border: 1px solid #5a2020; color: var(--red); border-radius: 5px; padding: 2px 6px; cursor: pointer; font-size: 10px; transition: background .15s; }
+.btn-del:hover { background: #5a2020; }
+
+/* LINHA LANÇAR */
+.linha-gastos {
+    display: grid;
+    grid-template-columns: 130px 145px 145px 105px 1fr 100px 70px;
+    gap: 8px; margin-bottom: 20px; align-items: center;
+    background: var(--surface2); padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--border2);
+}
+.btn-lancar { background: #1a3a6a; border: 1px solid #2a5090; color: var(--accent); border-radius: 8px; padding: 9px; font-weight: 700; cursor: pointer; font-size: 13px; transition: all .15s; white-space: nowrap; }
+.btn-lancar:hover { background: #2a5090; }
+.check-label { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); cursor: pointer; }
+.check-label input[type=checkbox] { width: 16px; cursor: pointer; accent-color: var(--accent); }
+
+/* GRID INFERIOR */
+.grid-inferior { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 16px; align-items: stretch; }
+.card-inferior { background: var(--surface); padding: 18px; border-radius: 14px; border: 1px solid var(--border); }
+
+/* GRÁFICO */
+.consumo-header { text-align: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px; }
+.consumo-titulo { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px; }
+.consumo-valor { font-family: 'JetBrains Mono', monospace; font-size: 17px; }
+.canvas-wrap { width: 180px; height: 180px; margin: 0 auto 16px; position: relative; cursor: pointer; }
+
+/* LEGENDA COM EXPANSÃO */
+.legenda-item {
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    transition: background .15s;
+    border-radius: 6px;
+    margin-bottom: 3px;
+}
+.legenda-item:last-child { border-bottom: none; }
+.legenda-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 6px; cursor: pointer;
+    transition: background .15s; border-radius: 6px;
+}
+.legenda-row:hover { background: var(--surface2); }
+.legenda-row.ativo { background: var(--surface2); }
+.legenda-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.legenda-nome { flex: 1; font-size: 12px; font-weight: 500; }
+.legenda-valor { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; }
+.legenda-pct { font-size: 10px; color: var(--muted); margin-left: 4px; }
+
+/* BARRA DE PROGRESSO */
+.progress-wrap { padding: 0 6px 4px; }
+.progress-bar-bg { background: var(--border2); border-radius: 99px; height: 4px; overflow: hidden; margin: 2px 0 4px; }
+.progress-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+.progress-pct-label { font-size: 10px; color: var(--muted); text-align: right; }
+
+/* ITENS EXPANDIDOS */
+.legenda-expandido { display: none; padding: 0 6px 8px 22px; }
+.legenda-expandido.aberto { display: block; }
+.item-legenda-detalhe {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 4px 0; border-bottom: 1px solid var(--border);
+    font-size: 11px; gap: 8px;
+}
+.item-legenda-detalhe:last-child { border-bottom: none; }
+.item-leg-esq { flex: 1; }
+.item-leg-data { font-size: 10px; color: var(--muted); }
+.item-leg-desc { color: var(--text); }
+.item-leg-obs { font-size: 10px; color: var(--muted); }
+.item-leg-val { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--red); flex-shrink: 0; }
+
+/* TABELA */
+.tabela-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.toggle-grupo { display: flex; gap: 4px; background: var(--surface2); padding: 3px; border-radius: 8px; }
+.btn-toggle { border: none; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap; }
+.btn-toggle.ativo { background: var(--border2); color: var(--text); }
+
+/* FILTRO ATIVO */
+.filtro-ativo-badge {
+    display: none; align-items: center; gap: 6px;
+    background: #1a2a4a; border: 1px solid var(--accent);
+    border-radius: 20px; padding: 3px 10px; font-size: 11px; color: var(--accent);
+    cursor: pointer; transition: background .15s;
+}
+.filtro-ativo-badge:hover { background: #253a60; }
+.filtro-ativo-badge.visivel { display: flex; }
+
+.tabela-wrapper { flex: 1; overflow-y: auto; min-height: 0; }
+table { width: 100%; border-collapse: collapse; }
+th { padding: 8px; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border2); text-align: left; font-weight: 600; position: sticky; top: 0; background: var(--surface); z-index: 1; }
+td { padding: 8px; border-bottom: 1px solid var(--border); font-size: 12px; vertical-align: top; }
+tr:hover td { background: var(--surface2); }
+.badge-cat { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 9px; font-weight: 800; margin-right: 5px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85; }
+.obs-linha { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+.fixa-icon { color: var(--accent); font-size: 10px; margin-left: 3px; }
+
+/* GRUPO CATEGORIA NA TABELA */
+.grupo-cat-header { padding: 10px 8px 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 2px solid; display: flex; justify-content: space-between; align-items: center; }
+.grupo-cat-total { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--red); }
+
+/* BARRA PROGRESS NA TABELA POR CATEGORIA */
+.cat-progress-row td { padding: 4px 8px 8px; }
+.cat-progress-inline { height: 3px; border-radius: 99px; }
+
+/* BOTÕES TABELA */
+.btn-mini { border: none; color: white; border-radius: 5px; padding: 2px 6px; cursor: pointer; font-size: 10px; }
+.btn-blue { background: #1f4070; }
+.btn-blue:hover { background: #2a5490; }
+.btn-danger { background: #3a1515; border: 1px solid #5a2020; color: var(--red); }
+.btn-danger:hover { background: #5a2020; }
+
+/* PRINT */
+@media print {
+    body { background: #fff; color: #000; padding: 10px; }
+    .no-print, .linha-gastos, .header { display: none; }
+    .topo-grid, .grid-inferior { display: block; }
+    .card, .card-inferior { border: 1px solid #ccc; margin-bottom: 10px; page-break-inside: avoid; height: auto; }
+    .valor-grande, .legenda-valor { color: #000 !important; }
+    .obs-linha { color: #555 !important; }
+    .tabela-wrapper { max-height: none; }
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- HEADER -->
+    <div class="header no-print">
+        <button class="btn-nav" onclick="mudarMes(-1)">❮</button>
+        <h1 id="mesAno">Mês / Ano</h1>
+        <button class="btn-nav" onclick="mudarMes(1)">❯</button>
+    </div>
+
+    <!-- TOPO -->
+    <div class="topo-grid">
+        <div class="card">
+            <div>
+                <div class="card-label">1. Recebimento</div>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:11px; color:var(--muted);">Salário Base:</span>
+                    <input type="number" id="saldoInicial" onchange="salvar()" class="input-clean" placeholder="0">
+                </div>
+            </div>
+            <div>
+                <div class="label-resultado">Resultado do Mês (Salário − Gastos)</div>
+                <div id="resultadoMes" class="valor-grande">R$ 0,00</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <div class="card-label">2. Fatura Anterior</div>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:11px; color:var(--muted);">Valor Fatura:</span>
+                    <input type="number" id="faturaAnterior" onchange="salvar()" class="input-clean" style="color:var(--red)" placeholder="0">
+                </div>
+            </div>
+            <div>
+                <div class="label-resultado">Início Real (Salário − Fatura)</div>
+                <div id="saldoPosFatura" class="valor-grande azul">R$ 0,00</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">3. Adicionar Extra</div>
+            <div class="no-print">
+                <input type="text" id="descExtra" placeholder="Desc: Venda / Job" style="margin-bottom:6px;">
+                <div class="extra-row">
+                    <input type="number" id="valorExtra" placeholder="Valor R$">
+                    <button class="btn-add" onclick="addExtra()">+</button>
+                </div>
+            </div>
+            <div style="text-align:right; margin-top:auto;">
+                <div class="label-resultado">Total Pote Extras</div>
+                <div id="totalExtrasDisplay" class="valor-grande verde">R$ 0,00</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">4. Lista de Extras</div>
+            <div id="listaExtras" class="lista-scroll"></div>
+        </div>
+    </div>
+
+    <!-- LINHA LANÇAR -->
+    <div class="linha-gastos no-print">
+        <input type="date" id="dataGasto">
+        <select id="catPrincipal" onchange="atualizarSubCategorias()"></select>
+        <select id="catSecundaria"></select>
+        <input type="number" id="valorGasto" placeholder="Valor R$">
+        <input type="text" id="obsGasto" placeholder="Obs: TV 01/10 — parcela 2/12">
+        <label class="check-label"><input type="checkbox" id="recorrenteGasto"> Fixa?</label>
+        <button class="btn-lancar" onclick="addGasto()">⊕ Lançar</button>
+    </div>
+
+    <!-- GRID INFERIOR -->
+    <div class="grid-inferior">
+
+        <!-- ESQUERDA: Gráfico + Legenda -->
+        <div class="card-inferior" style="display:flex; flex-direction:column;">
+            <div class="consumo-header">
+                <div class="consumo-titulo">Status de Consumo</div>
+                <div id="consumoTexto" class="consumo-valor"></div>
+            </div>
+            <div class="canvas-wrap" title="Clique para filtrar categoria">
+                <canvas id="canvasGrafico"></canvas>
+            </div>
+            <div id="legendaGrafico" style="flex:1; overflow-y:auto;"></div>
+        </div>
+
+        <!-- DIREITA: Tabela -->
+        <div class="card-inferior" style="display:flex; flex-direction:column;">
+            <div class="tabela-header">
+                <div class="toggle-grupo no-print">
+                    <button id="btnCrono" class="btn-toggle ativo" onclick="setModoTabela('crono')">📅 Cronológico</button>
+                    <button id="btnCat" class="btn-toggle" onclick="setModoTabela('categoria')">📂 Por Categoria</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div id="filtroBadge" class="filtro-ativo-badge no-print" onclick="limparFiltro()">
+                        <span id="filtroNome"></span> ✕
+                    </div>
+                    <span id="totalGastosSmall" style="font-family:'JetBrains Mono',monospace; font-size:13px;" class="vermelho"></span>
+                </div>
+            </div>
+            <div class="tabela-wrapper">
+                <table id="tabelaResumoPrint">
+                    <thead>
+                        <tr>
+                            <th style="width:80px;">Data</th>
+                            <th>Descrição</th>
+                            <th style="width:95px;">Valor</th>
+                            <th style="width:55px;" class="no-print"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaCorpo"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-nav no-print" onclick="window.print()" style="width:100%; margin-top:16px; height:36px; background:var(--surface2); font-size:12px; color:var(--muted);">🖨 Gerar PDF</button>
+
+</div>
+
+<script>
+let dataFoco = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let modoTabela = 'crono'; // 'crono' ou 'categoria'
+let filtroCategoria = null;
+let meuChart = null;
+
+const mapaCategorias = {
+    "Casa":        ["Aluguel","IPTU","Água","Luz","Gás","TV a Cabo","Internet","Telefone","Limpeza","Outros"],
+    "Alimentação": ["Mercado","Fora de Casa","Bebidas","Cigarro","Outros"],
+    "Saúde":       ["Remédio","Plano de Saúde","Médico","Higiene Pessoal","Academia","Salão de Beleza","Outros"],
+    "Transporte":  ["Transporte Público","Gasolina","Estacionamento","Manutenção Carro","Seguro","IPVA","App Transporte","Outros"],
+    "Educação":    ["Mensalidade","Material Escolar","Cursos","Outros"],
+    "Lazer":       ["Viagens","Roupas","Cinema","Shows","Festas","Presentes","Pet","Outros"],
+    "Parcela":     ["Não lembro","Cartão","Financiamento","Empréstimo","Loja","App/Assinatura","Outros"]
+};
+
+const cores = {
+    "Casa":"#4f8ef7","Alimentação":"#e8a124","Saúde":"#34c971",
+    "Transporte":"#6b7a94","Educação":"#9b6bef","Lazer":"#f04c4c","Parcela":"#e06b1a"
+};
+
+// ---- SELECTS ----
+function initSelects() {
+    const sel = document.getElementById('catPrincipal');
+    sel.innerHTML = "";
+    Object.keys(mapaCategorias).forEach(cat => {
+        let o = document.createElement('option');
+        o.value = o.innerText = cat;
+        sel.appendChild(o);
+    });
+    atualizarSubCategorias();
+}
+
+function atualizarSubCategorias() {
+    const p = document.getElementById('catPrincipal').value;
+    const sel = document.getElementById('catSecundaria');
+    sel.innerHTML = "";
+    (mapaCategorias[p] || []).forEach(s => {
+        let o = document.createElement('option');
+        o.value = o.innerText = s;
+        sel.appendChild(o);
+    });
+}
+
+// ---- DB ----
+function getChave() { return `dados_v16_${dataFoco.getFullYear()}_${dataFoco.getMonth()}`; }
+function getChaveAnterior() {
+    let d = new Date(dataFoco.getFullYear(), dataFoco.getMonth() - 1, 1);
+    return `dados_v16_${d.getFullYear()}_${d.getMonth()}`;
+}
+
+function carregarDB() {
+    let dados = localStorage.getItem(getChave());
+    if (!dados) {
+        let anterior = JSON.parse(localStorage.getItem(getChaveAnterior()));
+        let novos = [];
+        if (anterior) novos = anterior.gastos.filter(g => g.recorrente)
+            .map(g => ({...g, data: new Date(dataFoco.getFullYear(), dataFoco.getMonth(), 1).toISOString().split('T')[0]}));
+        return { saldoInicial: 0, faturaAnterior: 0, gastos: novos, extras: [] };
+    }
+    return JSON.parse(dados);
+}
+
+function salvar() {
+    let db = {
+        saldoInicial: parseFloat(document.getElementById('saldoInicial').value) || 0,
+        faturaAnterior: parseFloat(document.getElementById('faturaAnterior').value) || 0,
+        gastos: currentDB.gastos,
+        extras: currentDB.extras
+    };
+    localStorage.setItem(getChave(), JSON.stringify(db));
+    currentDB = db;
+    renderizar();
+}
+
+let currentDB = carregarDB();
+initSelects();
+
+// ---- AÇÕES ----
+function addGasto() {
+    const val = parseFloat(document.getElementById('valorGasto').value);
+    if (!val) return;
+    currentDB.gastos.push({
+        data: document.getElementById('dataGasto').value,
+        categoria: document.getElementById('catPrincipal').value,
+        subCategoria: document.getElementById('catSecundaria').value,
+        valor: val,
+        obs: document.getElementById('obsGasto').value,
+        recorrente: document.getElementById('recorrenteGasto').checked
+    });
+    document.getElementById('valorGasto').value = "";
+    document.getElementById('obsGasto').value = "";
+    salvar();
+}
+
+function addExtra() {
+    const val = parseFloat(document.getElementById('valorExtra').value);
+    const desc = document.getElementById('descExtra').value || "Extra";
+    if (!val) return;
+    currentDB.extras.push({ valor: val, desc });
+    document.getElementById('valorExtra').value = "";
+    document.getElementById('descExtra').value = "";
+    salvar();
+}
+
+function remExtra(i) { currentDB.extras.splice(i, 1); salvar(); }
+function removerGasto(i) { currentDB.gastos.splice(i, 1); salvar(); }
+
+function empurrarProximoMes(idx) {
+    const g = currentDB.gastos[idx];
+    const prox = new Date(dataFoco.getFullYear(), dataFoco.getMonth() + 1, 1);
+    const chave = `dados_v16_${prox.getFullYear()}_${prox.getMonth()}`;
+    let db = JSON.parse(localStorage.getItem(chave)) || { saldoInicial: 0, faturaAnterior: 0, gastos: [], extras: [] };
+    const dia = g.data.split('-')[2];
+    const novaData = `${prox.getFullYear()}-${String(prox.getMonth()+1).padStart(2,'0')}-${dia}`;
+    db.gastos.push({ ...g, data: novaData });
+    localStorage.setItem(chave, JSON.stringify(db));
+    const meses = ["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+    alert(`Copiado para ${meses[prox.getMonth()]}/${prox.getFullYear()}`);
+}
+
+function alterarParcela(idx, delta) {
+    let g = currentDB.gastos[idx];
+    let m = g.obs.match(/(\d+)(\s*\/\s*)(\d+)/);
+    if (m) {
+        let atual = Math.max(0, parseInt(m[1]) + delta);
+        g.obs = g.obs.replace(/(\d+)(\s*\/\s*)(\d+)/, `${atual}${m[2]}${m[3]}`);
+        salvar();
+    }
+}
+
+function mudarMes(dir) {
+    dataFoco = new Date(dataFoco.getFullYear(), dataFoco.getMonth() + dir, 1);
+    currentDB = carregarDB();
+    filtroCategoria = null;
+    document.getElementById('saldoInicial').value = currentDB.saldoInicial || "";
+    document.getElementById('faturaAnterior').value = currentDB.faturaAnterior || "";
+    renderizar();
+}
+
+function setModoTabela(modo) {
+    modoTabela = modo;
+    document.getElementById('btnCrono').classList.toggle('ativo', modo === 'crono');
+    document.getElementById('btnCat').classList.toggle('ativo', modo === 'categoria');
+    renderTabela();
+}
+
+function setFiltro(cat) {
+    filtroCategoria = (filtroCategoria === cat) ? null : cat;
+    renderTabela();
+    atualizarFiltroUI();
+}
+
+function limparFiltro() {
+    filtroCategoria = null;
+    renderTabela();
+    atualizarFiltroUI();
+}
+
+function atualizarFiltroUI() {
+    const badge = document.getElementById('filtroBadge');
+    if (filtroCategoria) {
+        badge.classList.add('visivel');
+        document.getElementById('filtroNome').innerText = filtroCategoria;
+    } else {
+        badge.classList.remove('visivel');
+    }
+}
+
+// ---- RENDER TABELA ----
+function renderTabela() {
+    const tbody = document.getElementById('tabelaCorpo');
+    tbody.innerHTML = "";
+
+    let gastosFiltrados = currentDB.gastos.map((g, i) => ({...g, realIdx: i}));
+    if (filtroCategoria) {
+        gastosFiltrados = gastosFiltrados.filter(g => g.categoria === filtroCategoria);
+    }
+
+    if (modoTabela === 'crono') {
+        // MODO CRONOLÓGICO
+        gastosFiltrados.sort((a, b) => new Date(a.data) - new Date(b.data));
+        gastosFiltrados.forEach(g => tbody.innerHTML += gerarLinhaTabela(g));
+    } else {
+        // MODO POR CATEGORIA
+        const grupos = {};
+        gastosFiltrados.forEach(g => {
+            if (!grupos[g.categoria]) grupos[g.categoria] = [];
+            grupos[g.categoria].push(g);
+        });
+
+        const salario = currentDB.saldoInicial || 1;
+
+        Object.entries(grupos).sort(([,a],[,b]) => {
+            const sa = a.reduce((s,x) => s+x.valor, 0);
+            const sb = b.reduce((s,x) => s+x.valor, 0);
+            return sb - sa;
+        }).forEach(([cat, itens]) => {
+            const total = itens.reduce((s,x) => s+x.valor, 0);
+            const cor = cores[cat] || '#555';
+            const pct = Math.min(100, (total / salario) * 100).toFixed(0);
+
+            // Header do grupo
+            const trH = document.createElement('tr');
+            trH.innerHTML = `<td colspan="4" style="padding:0;">
+                <div class="grupo-cat-header" style="border-color:${cor}; color:${cor}">
+                    <span>● ${cat} (${itens.length} lançamento${itens.length>1?'s':''})</span>
+                    <span class="grupo-cat-total">R$ ${total.toFixed(2)}</span>
+                </div>
+            </td>`;
+            tbody.appendChild(trH);
+
+            // Barra de progresso
+            const trP = document.createElement('tr');
+            trP.className = 'cat-progress-row';
+            trP.innerHTML = `<td colspan="4" style="padding:2px 8px 8px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div style="flex:1; background:var(--border2); border-radius:99px; height:4px; overflow:hidden;">
+                        <div style="width:${pct}%; background:${cor}; height:100%; border-radius:99px; transition:width .4s;"></div>
+                    </div>
+                    <span style="font-size:10px; color:var(--muted); flex-shrink:0;">${pct}% do salário</span>
+                </div>
+            </td>`;
+            tbody.appendChild(trP);
+
+            // Itens do grupo
+            itens.sort((a,b) => new Date(a.data) - new Date(b.data))
+                .forEach(g => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = gerarLinhaTabela(g);
+                    // extrair o innerHTML do tr criado
+                    tbody.innerHTML += gerarLinhaTabela(g);
+                });
+        });
+    }
+}
+
+function gerarLinhaTabela(g) {
+    const idx = g.realIdx;
+    let obsHtml = "";
+    if (g.obs && g.obs.trim()) {
+        let acao = "";
+        if (/(\d+)\s*\/\s*(\d+)/.test(g.obs)) {
+            acao = `<span class="no-print" style="cursor:pointer; color:var(--accent); font-size:10px; margin-left:4px;" onclick="alterarParcela(${idx},1)">[+]</span>`;
+        }
+        obsHtml = `<span class="obs-linha">↳ ${g.obs}${acao}</span>`;
+    }
+    const cor = cores[g.categoria] || '#555';
+    const fixa = g.recorrente ? `<span class="fixa-icon" title="Fixa">📌</span>` : "";
+    return `<tr>
+        <td style="color:var(--muted); font-size:11px; white-space:nowrap;">${g.data.split('-').reverse().join('/')}</td>
+        <td>
+            <div style="line-height:1.4;">
+                <span class="badge-cat" style="background:${cor}">${g.categoria.substring(0,3)}</span>
+                <span style="font-weight:500;">${g.subCategoria || g.categoria}</span>${fixa}
+            </div>
+            ${obsHtml}
+        </td>
+        <td style="color:var(--red); font-family:'JetBrains Mono',monospace; font-size:12px; vertical-align:middle; white-space:nowrap;">R$ ${g.valor.toFixed(2)}</td>
+        <td class="no-print" style="vertical-align:middle; white-space:nowrap;">
+            <button class="btn-mini btn-blue" title="Copiar pro próximo mês" onclick="empurrarProximoMes(${idx})" style="margin-right:3px;">→</button>
+            <button class="btn-mini btn-danger" onclick="removerGasto(${idx})">✕</button>
+        </td>
+    </tr>`;
+}
+
+// ---- RENDER LEGENDA ----
+function renderLegenda(resumo, salario) {
+    const div = document.getElementById('legendaGrafico');
+    div.innerHTML = "";
+    const labels = Object.keys(resumo);
+    const valores = Object.values(resumo);
+
+    labels.forEach((cat, i) => {
+        const cor = cores[cat] || '#888';
+        const val = valores[i];
+        const pct = salario > 0 ? Math.min(100, (val / salario) * 100) : 0;
+        const pctStr = pct.toFixed(0);
+        const ativo = filtroCategoria === cat;
+
+        // Gastos desta categoria
+        const itens = currentDB.gastos.filter(g => g.categoria === cat)
+            .sort((a,b) => new Date(a.data) - new Date(b.data));
+
+        const itemHtml = itens.map(g => `
+            <div class="item-legenda-detalhe">
+                <div class="item-leg-esq">
+                    <div class="item-leg-data">${g.data.split('-').reverse().join('/')}</div>
+                    <div class="item-leg-desc">${g.subCategoria || g.categoria}</div>
+                    ${g.obs ? `<div class="item-leg-obs">↳ ${g.obs}</div>` : ''}
+                </div>
+                <div class="item-leg-val">R$ ${g.valor.toFixed(2)}</div>
+            </div>`).join('');
+
+        div.innerHTML += `
+        <div class="legenda-item" id="leg_${cat}">
+            <div class="legenda-row ${ativo ? 'ativo' : ''}" onclick="toggleLegenda('${cat}')">
+                <div class="legenda-dot" style="background:${cor}"></div>
+                <span class="legenda-nome">${cat}</span>
+                <span class="legenda-valor" style="color:${cor}">R$ ${val.toFixed(2)}</span>
+                <span class="legenda-pct">${pctStr}%</span>
+                <span style="font-size:10px; color:var(--muted); margin-left:4px;">${ativo ? '▲' : '▼'}</span>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" style="width:${pct}%; background:${cor};"></div>
+                </div>
+            </div>
+            <div class="legenda-expandido ${ativo ? 'aberto' : ''}" id="exp_${cat}">
+                ${itemHtml}
+            </div>
+        </div>`;
+    });
+}
+
+function toggleLegenda(cat) {
+    const exp = document.getElementById(`exp_${cat}`);
+    const isAberto = exp.classList.contains('aberto');
+
+    // Fechar todos
+    document.querySelectorAll('.legenda-expandido').forEach(el => el.classList.remove('aberto'));
+    document.querySelectorAll('.legenda-row').forEach(el => el.classList.remove('ativo'));
+
+    if (!isAberto) {
+        exp.classList.add('aberto');
+        document.querySelector(`#leg_${cat} .legenda-row`).classList.add('ativo');
+        filtroCategoria = cat;
+    } else {
+        filtroCategoria = null;
+    }
+
+    atualizarFiltroUI();
+    renderTabela();
+}
+
+// ---- RENDER PRINCIPAL ----
+function renderizar() {
+    const meses = ["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+    document.getElementById('mesAno').innerText = `${meses[dataFoco.getMonth()]} / ${dataFoco.getFullYear()}`;
+    document.getElementById('dataGasto').valueAsDate = new Date();
+
+    const salario = currentDB.saldoInicial;
+    const fatura = currentDB.faturaAnterior;
+    const totalGastos = currentDB.gastos.reduce((a, g) => a + g.valor, 0);
+    let totalExtras = 0;
+
+    // Extras
+    const divLista = document.getElementById('listaExtras');
+    divLista.innerHTML = "";
+    currentDB.extras.forEach((ex, i) => {
+        totalExtras += ex.valor;
+        divLista.innerHTML += `<div class="item-extra">
+            <span style="font-size:12px;">${ex.desc}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+                <span class="verde" style="font-family:'JetBrains Mono',monospace; font-size:11px;">+R$ ${ex.valor.toFixed(2)}</span>
+                <button class="btn-del" onclick="remExtra(${i})">✕</button>
+            </div>
+        </div>`;
+    });
+
+    // Cards topo
+    const sobraMes = salario - totalGastos;
+    const elRes = document.getElementById('resultadoMes');
+    elRes.innerText = (sobraMes >= 0 ? "Sobrou R$ " : "Faltou R$ ") + Math.abs(sobraMes).toFixed(2);
+    elRes.className = "valor-grande " + (sobraMes >= 0 ? "verde" : "vermelho");
+
+    const saldoBanco = salario - fatura;
+    const elBanco = document.getElementById('saldoPosFatura');
+    elBanco.innerText = "R$ " + saldoBanco.toFixed(2);
+    elBanco.className = "valor-grande " + (saldoBanco >= 0 ? "azul" : "vermelho");
+
+    document.getElementById('totalExtrasDisplay').innerText = "+ R$ " + totalExtras.toFixed(2);
+    document.getElementById('totalGastosSmall').innerText = "Total: R$ " + totalGastos.toFixed(2);
+
+    // Consumo
+    const elC = document.getElementById('consumoTexto');
+    if (totalGastos > salario) {
+        elC.innerHTML = `<span class="vermelho" style="font-weight:700">R$ ${totalGastos.toFixed(0)}</span> <span style="color:var(--muted)">de R$ ${salario.toFixed(0)}</span> <small style="color:var(--red)">⚠ Estourou</small>`;
+    } else {
+        elC.innerHTML = `<span style="font-weight:700">R$ ${totalGastos.toFixed(0)}</span> <span style="color:var(--muted)">de R$ ${salario.toFixed(0)}</span>`;
+    }
+
+    // Gráfico
+    const resumo = {};
+    currentDB.gastos.forEach(g => resumo[g.categoria] = (resumo[g.categoria] || 0) + g.valor);
+    const labels = Object.keys(resumo);
+    const valores = Object.values(resumo);
+
+    if (meuChart) meuChart.destroy();
+    meuChart = new Chart(document.getElementById('canvasGrafico'), {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [{ data: valores, backgroundColor: labels.map(l => cores[l] || "#555"), borderWidth: 0, hoverOffset: 8 }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: {
+                callbacks: {
+                    label: ctx => ` ${ctx.label}: R$ ${ctx.parsed.toFixed(2)}`
+                }
+            }},
+            onClick(e, els) {
+                if (els.length) {
+                    const cat = labels[els[0].index];
+                    toggleLegenda(cat);
+                }
+            }
+        }
+    });
+
+    // Legenda com expansão + barras
+    renderLegenda(resumo, salario);
+    // Tabela
+    renderTabela();
+    atualizarFiltroUI();
+}
+
+document.getElementById('saldoInicial').value = currentDB.saldoInicial || "";
+document.getElementById('faturaAnterior').value = currentDB.faturaAnterior || "";
+renderizar();
+</script>
+</body>
+</html>
