@@ -183,10 +183,10 @@ tr:hover td { background: var(--surface2); }
 
     <!-- HEADER -->
     <div class="header no-print">
-        <button class="btn-nav" onclick="mudarMes(-1)">❮</button>
-        <h1 id="mesAno">Mês / Ano</h1>
-        <button class="btn-nav" onclick="mudarMes(1)">❯</button>
-    </div>
+    <button class="btn-nav" onclick="mudarMes(-1)" aria-label="Mês anterior">❮</button>
+    <h1 id="mesAno">Mês / Ano</h1>
+    <button class="btn-nav" onclick="mudarMes(1)" aria-label="Próximo mês">❯</button>
+</div>
 
     <!-- TOPO -->
     <div class="topo-grid">
@@ -241,14 +241,17 @@ tr:hover td { background: var(--surface2); }
 
     <!-- LINHA LANÇAR -->
     <div class="linha-gastos no-print">
-        <input type="date" id="dataGasto">
-        <select id="catPrincipal" onchange="atualizarSubCategorias()"></select>
-        <select id="catSecundaria"></select>
-        <input type="number" id="valorGasto" placeholder="Valor R$">
-        <input type="text" id="obsGasto" placeholder="Obs: TV 01/10 — parcela 2/12">
-        <label class="check-label"><input type="checkbox" id="recorrenteGasto"> Fixa?</label>
-        <button class="btn-lancar" onclick="addGasto()">⊕ Lançar</button>
-    </div>
+    <input type="date" id="dataGasto" aria-label="Data do gasto">
+    <select id="catPrincipal" onchange="atualizarSubCategorias()" aria-label="Categoria principal"></select>
+    <select id="catSecundaria" aria-label="Subcategoria"></select>
+    <input type="number" id="valorGasto" placeholder="Valor R$" min="0.01" step="0.01" aria-label="Valor do gasto">
+    <input type="text" id="obsGasto" placeholder="Obs: TV 01/10 — parcela 2/12" maxlength="500" aria-label="Observações">
+    <label class="check-label">
+        <input type="checkbox" id="recorrenteGasto" aria-label="Despesa fixa mensal">
+        <span>Fixa?</span>
+    </label>
+    <button class="btn-lancar" onclick="addGasto()">⊕ Lançar</button>
+</div>
 
     <!-- GRID INFERIOR -->
     <div class="grid-inferior">
@@ -320,6 +323,13 @@ const cores = {
     "Transporte":"#6b7a94","Educação":"#9b6bef","Lazer":"#f04c4c","Parcela":"#e06b1a"
 };
 
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+    
 // ---- SELECTS ----
 function initSelects() {
     const sel = document.getElementById('catPrincipal');
@@ -355,8 +365,12 @@ function carregarDB() {
     if (!dados) {
         let anterior = JSON.parse(localStorage.getItem(getChaveAnterior()));
         let novos = [];
-        if (anterior) novos = anterior.gastos.filter(g => g.recorrente)
-            .map(g => ({...g, data: new Date(dataFoco.getFullYear(), dataFoco.getMonth(), 1).toISOString().split('T')[0]}));
+        if (anterior) {
+            const d = new Date(dataFoco.getFullYear(), dataFoco.getMonth(), 1);
+            const dataStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            novos = anterior.gastos.filter(g => g.recorrente)
+                .map(g => ({...g, data: dataStr}));
+        }
         return { saldoInicial: 0, faturaAnterior: 0, gastos: novos, extras: [] };
     }
     return JSON.parse(dados);
@@ -380,25 +394,45 @@ initSelects();
 // ---- AÇÕES ----
 function addGasto() {
     const val = parseFloat(document.getElementById('valorGasto').value);
-    if (!val) return;
+    if (!val || val <= 0) {
+        alert('Digite um valor válido maior que zero');
+        return;
+    }
+    
+    const obs = document.getElementById('obsGasto').value;
+    if (obs.length > 500) {
+        alert('Observação muito longa (máximo 500 caracteres)');
+        return;
+    }
+    
     currentDB.gastos.push({
         data: document.getElementById('dataGasto').value,
         categoria: document.getElementById('catPrincipal').value,
         subCategoria: document.getElementById('catSecundaria').value,
         valor: val,
-        obs: document.getElementById('obsGasto').value,
+        obs: obs,
         recorrente: document.getElementById('recorrenteGasto').checked
     });
     document.getElementById('valorGasto').value = "";
     document.getElementById('obsGasto').value = "";
+    document.getElementById('recorrenteGasto').checked = false;
     salvar();
 }
 
 function addExtra() {
     const val = parseFloat(document.getElementById('valorExtra').value);
     const desc = document.getElementById('descExtra').value || "Extra";
-    if (!val) return;
-    currentDB.extras.push({ valor: val, desc });
+    
+    if (!val || val <= 0) {
+        alert('Digite um valor válido maior que zero');
+        return;
+    }
+    if (desc.length > 100) {
+        alert('Descrição muito longa (máximo 100 caracteres)');
+        return;
+    }
+    
+    currentDB.extras.push({ valor: val, desc: desc });
     document.getElementById('valorExtra').value = "";
     document.getElementById('descExtra').value = "";
     salvar();
@@ -479,11 +513,15 @@ function renderTabela() {
     }
 
     if (modoTabela === 'crono') {
-        // MODO CRONOLÓGICO
         gastosFiltrados.sort((a, b) => new Date(a.data) - new Date(b.data));
-        gastosFiltrados.forEach(g => tbody.innerHTML += gerarLinhaTabela(g));
+        const fragment = document.createDocumentFragment();
+        gastosFiltrados.forEach(g => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = gerarLinhaTabela(g);
+            fragment.appendChild(tr);
+        });
+        tbody.appendChild(fragment);
     } else {
-        // MODO POR CATEGORIA
         const grupos = {};
         gastosFiltrados.forEach(g => {
             if (!grupos[g.categoria]) grupos[g.categoria] = [];
@@ -491,6 +529,7 @@ function renderTabela() {
         });
 
         const salario = currentDB.saldoInicial || 1;
+        const fragment = document.createDocumentFragment();
 
         Object.entries(grupos).sort(([,a],[,b]) => {
             const sa = a.reduce((s,x) => s+x.valor, 0);
@@ -505,11 +544,11 @@ function renderTabela() {
             const trH = document.createElement('tr');
             trH.innerHTML = `<td colspan="4" style="padding:0;">
                 <div class="grupo-cat-header" style="border-color:${cor}; color:${cor}">
-                    <span>● ${cat} (${itens.length} lançamento${itens.length>1?'s':''})</span>
+                    <span>● ${escapeHtml(cat)} (${itens.length} lançamento${itens.length>1?'s':''})</span>
                     <span class="grupo-cat-total">R$ ${total.toFixed(2)}</span>
                 </div>
             </td>`;
-            tbody.appendChild(trH);
+            fragment.appendChild(trH);
 
             // Barra de progresso
             const trP = document.createElement('tr');
@@ -522,17 +561,18 @@ function renderTabela() {
                     <span style="font-size:10px; color:var(--muted); flex-shrink:0;">${pct}% do salário</span>
                 </div>
             </td>`;
-            tbody.appendChild(trP);
+            fragment.appendChild(trP);
 
             // Itens do grupo
             itens.sort((a,b) => new Date(a.data) - new Date(b.data))
                 .forEach(g => {
                     const tr = document.createElement('tr');
                     tr.innerHTML = gerarLinhaTabela(g);
-                    // extrair o innerHTML do tr criado
-                    tbody.innerHTML += gerarLinhaTabela(g);
+                    fragment.appendChild(tr);
                 });
         });
+        
+        tbody.appendChild(fragment);
     }
 }
 
@@ -541,10 +581,16 @@ function gerarLinhaTabela(g) {
     let obsHtml = "";
     if (g.obs && g.obs.trim()) {
         let acao = "";
-        if (/(\d+)\s*\/\s*(\d+)/.test(g.obs)) {
-            acao = `<span class="no-print" style="cursor:pointer; color:var(--accent); font-size:10px; margin-left:4px;" onclick="alterarParcela(${idx},1)">[+]</span>`;
+        const match = g.obs.match(/(\d+)\s*\/\s*(\d+)/);
+        if (match) {
+            const atual = parseInt(match[1]);
+            const total = parseInt(match[3]);
+            acao = `<span class="no-print" style="cursor:pointer; color:var(--accent); font-size:10px; margin-left:4px;" onclick="alterarParcela(${idx},1)" title="Avançar parcela">[+]</span>`;
+            if (atual > 1) {
+                acao += `<span class="no-print" style="cursor:pointer; color:var(--accent); font-size:10px; margin-left:4px;" onclick="alterarParcela(${idx},-1)" title="Voltar parcela">[-]</span>`;
+            }
         }
-        obsHtml = `<span class="obs-linha">↳ ${g.obs}${acao}</span>`;
+        obsHtml = `<span class="obs-linha">↳ ${escapeHtml(g.obs)}${acao}</span>`;
     }
     const cor = cores[g.categoria] || '#555';
     const fixa = g.recorrente ? `<span class="fixa-icon" title="Fixa">📌</span>` : "";
@@ -552,8 +598,8 @@ function gerarLinhaTabela(g) {
         <td style="color:var(--muted); font-size:11px; white-space:nowrap;">${g.data.split('-').reverse().join('/')}</td>
         <td>
             <div style="line-height:1.4;">
-                <span class="badge-cat" style="background:${cor}">${g.categoria.substring(0,3)}</span>
-                <span style="font-weight:500;">${g.subCategoria || g.categoria}</span>${fixa}
+                <span class="badge-cat" style="background:${cor}">${escapeHtml(g.categoria.substring(0,3))}</span>
+                <span style="font-weight:500;">${escapeHtml(g.subCategoria || g.categoria)}</span>${fixa}
             </div>
             ${obsHtml}
         </td>
@@ -579,7 +625,6 @@ function renderLegenda(resumo, salario) {
         const pctStr = pct.toFixed(0);
         const ativo = filtroCategoria === cat;
 
-        // Gastos desta categoria
         const itens = currentDB.gastos.filter(g => g.categoria === cat)
             .sort((a,b) => new Date(a.data) - new Date(b.data));
 
@@ -587,17 +632,17 @@ function renderLegenda(resumo, salario) {
             <div class="item-legenda-detalhe">
                 <div class="item-leg-esq">
                     <div class="item-leg-data">${g.data.split('-').reverse().join('/')}</div>
-                    <div class="item-leg-desc">${g.subCategoria || g.categoria}</div>
-                    ${g.obs ? `<div class="item-leg-obs">↳ ${g.obs}</div>` : ''}
+                    <div class="item-leg-desc">${escapeHtml(g.subCategoria || g.categoria)}</div>
+                    ${g.obs ? `<div class="item-leg-obs">↳ ${escapeHtml(g.obs)}</div>` : ''}
                 </div>
                 <div class="item-leg-val">R$ ${g.valor.toFixed(2)}</div>
             </div>`).join('');
 
         div.innerHTML += `
-        <div class="legenda-item" id="leg_${cat}">
-            <div class="legenda-row ${ativo ? 'ativo' : ''}" onclick="toggleLegenda('${cat}')">
+        <div class="legenda-item" id="leg_${escapeHtml(cat)}">
+            <div class="legenda-row ${ativo ? 'ativo' : ''}" onclick="toggleLegenda('${escapeHtml(cat)}')">
                 <div class="legenda-dot" style="background:${cor}"></div>
-                <span class="legenda-nome">${cat}</span>
+                <span class="legenda-nome">${escapeHtml(cat)}</span>
                 <span class="legenda-valor" style="color:${cor}">R$ ${val.toFixed(2)}</span>
                 <span class="legenda-pct">${pctStr}%</span>
                 <span style="font-size:10px; color:var(--muted); margin-left:4px;">${ativo ? '▲' : '▼'}</span>
@@ -607,7 +652,7 @@ function renderLegenda(resumo, salario) {
                     <div class="progress-bar-fill" style="width:${pct}%; background:${cor};"></div>
                 </div>
             </div>
-            <div class="legenda-expandido ${ativo ? 'aberto' : ''}" id="exp_${cat}">
+            <div class="legenda-expandido ${ativo ? 'aberto' : ''}" id="exp_${escapeHtml(cat)}">
                 ${itemHtml}
             </div>
         </div>`;
@@ -645,19 +690,23 @@ function renderizar() {
     const totalGastos = currentDB.gastos.reduce((a, g) => a + g.valor, 0);
     let totalExtras = 0;
 
-    // Extras
+    // Extras - sanitizado
     const divLista = document.getElementById('listaExtras');
     divLista.innerHTML = "";
+    const fragmentExtras = document.createDocumentFragment();
+    
     currentDB.extras.forEach((ex, i) => {
         totalExtras += ex.valor;
-        divLista.innerHTML += `<div class="item-extra">
-            <span style="font-size:12px;">${ex.desc}</span>
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'item-extra';
+        itemDiv.innerHTML = `<span style="font-size:12px;">${escapeHtml(ex.desc)}</span>
             <div style="display:flex;align-items:center;gap:6px;">
                 <span class="verde" style="font-family:'JetBrains Mono',monospace; font-size:11px;">+R$ ${ex.valor.toFixed(2)}</span>
                 <button class="btn-del" onclick="remExtra(${i})">✕</button>
-            </div>
-        </div>`;
+            </div>`;
+        fragmentExtras.appendChild(itemDiv);
     });
+    divLista.appendChild(fragmentExtras);
 
     // Cards topo
     const sobraMes = salario - totalGastos;
@@ -681,38 +730,43 @@ function renderizar() {
         elC.innerHTML = `<span style="font-weight:700">R$ ${totalGastos.toFixed(0)}</span> <span style="color:var(--muted)">de R$ ${salario.toFixed(0)}</span>`;
     }
 
-    // Gráfico
+    // Gráfico - atualiza em vez de recriar
     const resumo = {};
     currentDB.gastos.forEach(g => resumo[g.categoria] = (resumo[g.categoria] || 0) + g.valor);
     const labels = Object.keys(resumo);
     const valores = Object.values(resumo);
+    const bgColors = labels.map(l => cores[l] || "#555");
 
-    if (meuChart) meuChart.destroy();
-    meuChart = new Chart(document.getElementById('canvasGrafico'), {
-        type: 'doughnut',
-        data: {
-            labels,
-            datasets: [{ data: valores, backgroundColor: labels.map(l => cores[l] || "#555"), borderWidth: 0, hoverOffset: 8 }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: {
-                callbacks: {
-                    label: ctx => ` ${ctx.label}: R$ ${ctx.parsed.toFixed(2)}`
-                }
-            }},
-            onClick(e, els) {
-                if (els.length) {
-                    const cat = labels[els[0].index];
-                    toggleLegenda(cat);
+    if (meuChart) {
+        meuChart.data.labels = labels;
+        meuChart.data.datasets[0].data = valores;
+        meuChart.data.datasets[0].backgroundColor = bgColors;
+        meuChart.update();
+    } else {
+        meuChart = new Chart(document.getElementById('canvasGrafico'), {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{ data: valores, backgroundColor: bgColors, borderWidth: 0, hoverOffset: 8 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: {
+                    callbacks: {
+                        label: ctx => ` ${ctx.label}: R$ ${ctx.parsed.toFixed(2)}`
+                    }
+                }},
+                onClick(e, els) {
+                    if (els.length) {
+                        const cat = labels[els[0].index];
+                        toggleLegenda(cat);
+                    }
                 }
             }
-        }
-    });
+        });
+    }
 
-    // Legenda com expansão + barras
     renderLegenda(resumo, salario);
-    // Tabela
     renderTabela();
     atualizarFiltroUI();
 }
